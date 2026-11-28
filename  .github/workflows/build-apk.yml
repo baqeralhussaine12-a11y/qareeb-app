@@ -1,0 +1,59 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Generate Android project
+        run: flutter create --platforms=android --org com.qareeb .
+
+      - name: Patch Android permissions
+        run: |
+          sed -i '/<uses-permission android:name="android.permission.INTERNET"\/>/a\
+          <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>\
+          <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>\
+          <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\
+          <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\
+          <uses-permission android:name="android.permission.BLUETOOTH"/>\
+          <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>\
+          <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE"/>\
+          <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>\
+          <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>\
+          <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"/>' android/app/src/main/AndroidManifest.xml
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle* || true
+
+      - name: Download packages
+        run: flutter pub get
+
+      - name: Analyze project
+        run: flutter analyze
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: qareeb-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
